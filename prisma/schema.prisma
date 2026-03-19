@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./agentflow.db"
+}
+
+model Agent {
+  id          String   @id @default(uuid())
+  name        String
+  description String   @default("")
+  type        String   // researcher, writer, coder, analyst, custom
+  model       String   @default("gpt-4o") // LLM model to use
+  provider    String   @default("openai") // openai, anthropic, google
+  systemPrompt String  @default("")
+  temperature Float    @default(0.7)
+  maxTokens   Int      @default(4096)
+  tools       String   @default("[]") // JSON array of tool configs
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workflowNodes WorkflowNode[]
+}
+
+model Workflow {
+  id          String   @id @default(uuid())
+  name        String
+  description String   @default("")
+  status      String   @default("draft") // draft, active, archived
+  nodes       String   @default("[]") // JSON: visual node positions
+  edges       String   @default("[]") // JSON: connections between nodes
+  apiSlug     String   @unique // URL-friendly slug for API endpoint
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workflowNodes WorkflowNode[]
+  executions    Execution[]
+}
+
+model WorkflowNode {
+  id         String   @id @default(uuid())
+  workflowId String
+  agentId    String
+  position   Int      @default(0) // execution order
+  config     String   @default("{}") // JSON: node-specific config
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  agent    Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+}
+
+model Execution {
+  id         String   @id @default(uuid())
+  workflowId String
+  status     String   @default("pending") // pending, running, completed, failed
+  input      String   @default("{}")
+  output     String   @default("{}")
+  logs       String   @default("[]") // JSON array of step logs
+  duration   Int?     // milliseconds
+  tokenUsage Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id        String   @id @default(uuid())
+  name      String
+  key       String   @unique
+  provider  String   // openai, anthropic, google
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
